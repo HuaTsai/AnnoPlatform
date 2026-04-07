@@ -10,6 +10,7 @@ import TasksPage from "./pages/TasksPage";
 import AdminUsersPage from "./pages/AdminUsersPage";
 import { useAuthStore } from "./store/authStore";
 import api from "./api/client";
+import EditorPage from "./pages/EditorPage";
 
 function App() {
   const { token, setAuth } = useAuthStore();
@@ -25,7 +26,7 @@ function App() {
           <Route path="projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="tasks" element={<TasksPage />} />
           <Route path="admin/users" element={<AdminUsersPage />} />
-          <Route path="editor/:sceneId" element={<div>Editor (coming soon)</div>} />
+          <Route path="editor/:sceneId" element={<EditorPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
