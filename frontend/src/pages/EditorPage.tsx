@@ -3,17 +3,33 @@ import { useParams } from "react-router-dom";
 import api from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import Viewport from "../components/Editor/Viewport";
+import Toolbar from "../components/Editor/Toolbar";
+import ObjectList from "../components/Editor/ObjectList";
+import Timeline from "../components/Editor/Timeline";
 
 export default function EditorPage() {
   const { sceneId } = useParams<{ sceneId: string }>();
-  const { setScene, setAnnotationsForFrame, frames, currentFrameIndex, setCurrentFrameIndex, getCurrentFrame } = useEditorStore();
+  const {
+    setScene,
+    setAnnotationsForFrame,
+    frames,
+    currentFrameIndex,
+    setCurrentFrameIndex,
+    getCurrentFrame,
+    setActiveTool,
+    selectedAnnotationId,
+    selectAnnotation,
+    removeAnnotation,
+  } = useEditorStore();
 
   // Load scene data
   useEffect(() => {
     if (!sceneId) return;
     (async () => {
       const sceneResp = await api.get(`/api/scenes/${sceneId}`);
-      const projectResp = await api.get(`/api/projects/${sceneResp.data.project_id}`);
+      const projectResp = await api.get(
+        `/api/projects/${sceneResp.data.project_id}`
+      );
       const framesResp = await api.get(`/api/scenes/${sceneId}/frames`);
       setScene(sceneId, framesResp.data, projectResp.data.object_classes);
     })();
@@ -28,31 +44,89 @@ export default function EditorPage() {
     });
   }, [currentFrame?.id]);
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 48px)" }}>
-      {/* Toolbar placeholder */}
-      <div style={{ background: "#1a1a2e", padding: "8px 16px", borderBottom: "1px solid #333", color: "#aaa" }}>
-        Toolbar (coming soon)
-      </div>
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't handle if typing in an input
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
-      <div style={{ flex: 1, display: "flex" }}>
-        {/* 3D Viewport */}
+      switch (e.key.toLowerCase()) {
+        case "b":
+          setActiveTool("boxSelect");
+          break;
+        case "v":
+          setActiveTool("select");
+          break;
+        case "g":
+          setActiveTool("move");
+          break;
+        case "r":
+          setActiveTool("rotate");
+          break;
+        case "s":
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault(); // Prevent browser save
+          } else {
+            setActiveTool("scale");
+          }
+          break;
+        case "n":
+          if (currentFrameIndex < frames.length - 1) {
+            setCurrentFrameIndex(currentFrameIndex + 1);
+          }
+          break;
+        case "p":
+          if (currentFrameIndex > 0) {
+            setCurrentFrameIndex(currentFrameIndex - 1);
+          }
+          break;
+        case "delete":
+          if (selectedAnnotationId && currentFrame) {
+            api
+              .delete(`/api/annotations/${selectedAnnotationId}`)
+              .then(() => {
+                removeAnnotation(currentFrame.id, selectedAnnotationId);
+              })
+              .catch((err: unknown) =>
+                console.error("Failed to delete annotation", err)
+              );
+          }
+          break;
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    currentFrameIndex,
+    frames.length,
+    selectedAnnotationId,
+    currentFrame,
+    setActiveTool,
+    setCurrentFrameIndex,
+    selectAnnotation,
+    removeAnnotation,
+  ]);
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "calc(100vh - 48px)",
+      }}
+    >
+      <Toolbar />
+
+      <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <div style={{ flex: 1, position: "relative" }}>
           <Viewport />
         </div>
-
-        {/* Object list placeholder */}
-        <div style={{ width: 260, background: "#1a1a2e", borderLeft: "1px solid #333", color: "#aaa", padding: 8 }}>
-          Object List (coming soon)
-        </div>
+        <ObjectList />
       </div>
 
-      {/* Timeline placeholder */}
-      <div style={{ background: "#1a1a2e", padding: "8px 16px", borderTop: "1px solid #333", color: "#aaa" }}>
-        Frame {currentFrameIndex + 1} / {frames.length}
-        <input type="range" min={0} max={Math.max(0, frames.length - 1)} value={currentFrameIndex}
-          onChange={(e) => setCurrentFrameIndex(Number(e.target.value))} style={{ marginLeft: 16, width: 300 }} />
-      </div>
+      <Timeline />
     </div>
   );
 }
