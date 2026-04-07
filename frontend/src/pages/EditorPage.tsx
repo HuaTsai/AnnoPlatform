@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useParams } from "react-router-dom";
 import api from "../api/client";
 import { useEditorStore } from "../store/editorStore";
+import Viewport from "../components/Editor/Viewport";
 
 export default function EditorPage() {
   const { sceneId } = useParams<{ sceneId: string }>();
@@ -35,9 +36,9 @@ export default function EditorPage() {
       </div>
 
       <div style={{ flex: 1, display: "flex" }}>
-        {/* 3D Viewport placeholder */}
-        <div style={{ flex: 1, background: "#0a0a1a", display: "flex", alignItems: "center", justifyContent: "center", color: "#333" }}>
-          3D Viewport — Frame {currentFrameIndex + 1} / {frames.length}
+        {/* 3D Viewport */}
+        <div style={{ flex: 1, position: "relative" }}>
+          <Viewport />
         </div>
 
         {/* Object list placeholder */}
