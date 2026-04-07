@@ -7,7 +7,7 @@ export default function LoginPage() {
   const navigate = useNavigate(); const setAuth = useAuthStore((s) => s.setAuth);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    try { const { data } = await api.post("/api/auth/login", { username, password }); setAuth(data.user, data.access_token); navigate("/"); } catch { setError("Invalid credentials"); }
+    try { const { data } = await api.post("/api/auth/login", { username, password }); setAuth(data.user, data.access_token); navigate("/"); } catch (err: any) { setError(err?.response?.data?.detail || err?.message || "Login failed"); }
   };
   return (
     <div style={{ maxWidth: 400, margin: "100px auto", padding: 24 }}>

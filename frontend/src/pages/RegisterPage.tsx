@@ -15,8 +15,9 @@ export default function RegisterPage() {
       const { data } = await api.post("/api/auth/register", { username, email, password });
       setAuth(data.user, data.access_token);
       navigate("/");
-    } catch {
-      setError("Registration failed. Username or email may already be taken.");
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail;
+      setError(detail || err?.message || "Registration failed");
     }
   };
   return (
