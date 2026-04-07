@@ -1,15 +1,20 @@
+import json as json_lib
+import os
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.auth.dependencies import get_current_user
+from app.config import settings
 from app.database import get_db
 from app.models.annotation import Annotation
 from app.models.frame import Frame
 from app.models.scene import Scene
 from app.models.user import User
 from app.schemas.annotation import AnnotationCreate, AnnotationUpdate, AnnotationOut
+from app.services.export import build_export_json
 from app.services.interpolation import interpolate_keyframes
 
 router = APIRouter(tags=["annotations"])
@@ -110,3 +115,19 @@ def interpolate(scene_id: uuid.UUID, body: InterpolateRequest, db: Session = Dep
     for ann in created:
         db.refresh(ann)
     return created
+
+
+@router.get("/api/scenes/{scene_id}/export")
+def export_scene(scene_id: uuid.UUID, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    scene = db.get(Scene, scene_id)
+    if not scene:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    data = build_export_json(scene_id, db)
+
+    # Also save to storage
+    scene_dir = os.path.join(settings.storage_path, "projects", str(scene.project_id), str(scene.id))
+    os.makedirs(scene_dir, exist_ok=True)
+    with open(os.path.join(scene_dir, "annotations.json"), "w") as f:
+        json_lib.dump(data, f, indent=2, ensure_ascii=False)
+
+    return JSONResponse(content=data)
