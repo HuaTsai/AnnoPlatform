@@ -29,9 +29,7 @@ services:
   frontend:
     build: ./frontend
     ports:
-      - "5173:5173"
-    volumes:
-      - ./frontend/src:/app/src
+      - "80:80"
     depends_on:
       - backend
 
