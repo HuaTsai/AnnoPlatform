@@ -35,3 +35,18 @@ def get_images(frame_id: uuid.UUID, db: Session = Depends(get_db), _: User = Dep
     if not frame:
         raise HTTPException(status_code=404, detail="Frame not found")
     return frame.image_file_paths
+
+@router.get("/api/frames/{frame_id}/image/{image_index}")
+def get_image(frame_id: uuid.UUID, image_index: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    frame = db.get(Frame, frame_id)
+    if not frame:
+        raise HTTPException(status_code=404, detail="Frame not found")
+    if image_index >= len(frame.image_file_paths):
+        raise HTTPException(status_code=404, detail="Image not found")
+    scene = db.get(Scene, frame.scene_id)
+    file_path = os.path.join(
+        settings.storage_path, "projects", str(scene.project_id), str(scene.id), frame.image_file_paths[image_index]
+    )
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="Image file not found")
+    return FileResponse(file_path)

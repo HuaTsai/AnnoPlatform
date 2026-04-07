@@ -50,6 +50,30 @@ function parsePCD(buffer: ArrayBuffer): Float32Array {
   return positions;
 }
 
+/* ---------- Count points inside 3D box ---------- */
+function countPointsInBox(
+  positions: THREE.BufferAttribute,
+  center: THREE.Vector3,
+  dims: { l: number; w: number; h: number },
+  yaw: number,
+): number {
+  const cosY = Math.cos(-yaw);
+  const sinY = Math.sin(-yaw);
+  const halfL = dims.l / 2;
+  const halfW = dims.w / 2;
+  const halfH = dims.h / 2;
+  let count = 0;
+  for (let i = 0; i < positions.count; i++) {
+    const dx = positions.getX(i) - center.x;
+    const dy = positions.getY(i) - center.y;
+    const dz = positions.getZ(i) - center.z;
+    const rx = dx * cosY - dy * sinY;
+    const ry = dx * sinY + dy * cosY;
+    if (Math.abs(rx) <= halfL && Math.abs(ry) <= halfW && Math.abs(dz) <= halfH) count++;
+  }
+  return count;
+}
+
 /* ---------- Component ---------- */
 export default function Viewport() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -454,7 +478,7 @@ export default function Viewport() {
       updateAnnotation(currentFrame.id, updated);
     };
 
-    const handleMouseUp = () => {
+    const handleMouseUp = async () => {
       if (!tControls.object) return;
       const obj = tControls.object;
       const annId = obj.userData.annotationId as string;
@@ -472,21 +496,31 @@ export default function Viewport() {
         },
         rotation: { yaw: obj.rotation.z },
       };
+      let finalDims = ann.dimensions;
       if (activeTool === "scale") {
-        patchData.dimensions = {
+        finalDims = {
           l: ann.dimensions.l * obj.scale.x,
           w: ann.dimensions.w * obj.scale.y,
           h: ann.dimensions.h * obj.scale.z,
         };
+        patchData.dimensions = finalDims;
         // Reset scale after applying to dimensions
         obj.scale.set(1, 1, 1);
       }
 
-      api
-        .patch(`/api/annotations/${annId}`, patchData)
-        .catch((err: unknown) =>
-          console.error("Failed to persist transform", err)
-        );
+      // Recompute points_count
+      if (pointsRef.current) {
+        const posAttr = pointsRef.current.geometry.getAttribute("position") as THREE.BufferAttribute;
+        const center = new THREE.Vector3(obj.position.x, obj.position.y, obj.position.z);
+        const pts = countPointsInBox(posAttr, center, finalDims, obj.rotation.z);
+        patchData.points_count = pts;
+      }
+
+      try {
+        await api.patch(`/api/annotations/${annId}`, patchData);
+      } catch (err: unknown) {
+        console.error("Failed to persist transform", err);
+      }
     };
 
     tControls.addEventListener("change", handleChange);
@@ -720,8 +754,15 @@ export default function Viewport() {
           points_count: 0,
         }
       );
-      addAnnotation(currentFrame.id, resp.data);
-      selectAnnotation(resp.data.id);
+      const data = resp.data;
+      if (pointsRef.current) {
+        const posAttr = pointsRef.current.geometry.getAttribute("position") as THREE.BufferAttribute;
+        const pts = countPointsInBox(posAttr, center, { l: Math.max(size.x, 0.1), w: Math.max(size.y, 0.1), h: Math.max(size.z, 0.1) }, 0);
+        await api.patch(`/api/annotations/${data.id}`, { points_count: pts });
+        data.points_count = pts;
+      }
+      addAnnotation(currentFrame.id, data);
+      selectAnnotation(data.id);
     } catch (err) {
       console.error("Failed to create annotation", err);
     }
