@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import auth, users, projects, scenes, frames
+from app.routers import auth, users, projects, scenes, frames, tasks
 
 app = FastAPI(title="AnnoPlatform API")
 
@@ -17,6 +17,7 @@ app.include_router(users.router)
 app.include_router(projects.router)
 app.include_router(scenes.router)
 app.include_router(frames.router)
+app.include_router(tasks.router)
 
 
 @app.get("/api/health")
